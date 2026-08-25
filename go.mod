@@ -1,6 +1,6 @@
 module github.com/prizarena/prizarena-public
 
-go 1.20
+go 1.27.0
 
 require (
 	github.com/crediterra/money v0.0.0-20180614231750-0c17d5a08423
