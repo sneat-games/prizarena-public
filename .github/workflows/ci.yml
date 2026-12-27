@@ -31,7 +31,7 @@ jobs:
         uses: sneat-co/cicd/actions/check-go-coverage@bc0a0e07e6506cce293f0709bd7d2d9cb49f0155
         with:
           profile: ${{ runner.temp }}/go-coverage.out
-          minimum: '80/449'
+          minimum: '87/445'
       - run: go build ./...
       - uses: golangci/golangci-lint-action@v10.0.0
         with:
