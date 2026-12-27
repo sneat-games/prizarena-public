@@ -35,9 +35,10 @@ const secureToken = "t123" //t0ken
 
 func TestHttpApiClient_NewTournament(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		gameID := getFromAuthHeaderGameID(t, r, secureToken)
-		w.Write([]byte(fmt.Sprintf(`{"Tournament": {"ID": "a1b2", "GameID": "%v"}}`, gameID)))
+		if _, err := fmt.Fprintf(w, `{"Tournament": {"ID": "a1b2", "GameID": "%v"}}`, gameID); err != nil {
+			t.Error(err)
+		}
 	}))
 	defer ts.Close()
 
@@ -63,9 +64,16 @@ func getFromAuthHeaderGameID(t *testing.T, r *http.Request, expectedToken string
 	}
 	authHeader = authHeader[6:]
 	buf := bytes.NewBuffer([]byte{})
-	buf.ReadFrom(base64.NewDecoder(base64.URLEncoding, strings.NewReader(authHeader)))
+	if _, err := buf.ReadFrom(base64.NewDecoder(base64.URLEncoding, strings.NewReader(authHeader))); err != nil {
+		t.Error(err)
+		return ""
+	}
 	authHeader = buf.String()
-	v := strings.Split(authHeader, ":")
+	v := strings.SplitN(authHeader, ":", 2)
+	if len(v) != 2 {
+		t.Error("malformed credentials")
+		return ""
+	}
 	if v[1] != expectedToken {
 		t.Fatalf("token != expectedToken: %v != %v", v[1], expectedToken)
 	}
@@ -74,7 +82,6 @@ func getFromAuthHeaderGameID(t *testing.T, r *http.Request, expectedToken string
 
 func TestHttpApiClient_PlayCompleted(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		gameID := getFromAuthHeaderGameID(t, r, secureToken)
 		if gameID != "test-game" {
 			w.WriteHeader(http.StatusBadRequest)
@@ -84,14 +91,18 @@ func TestHttpApiClient_PlayCompleted(t *testing.T) {
 		err := json.NewDecoder(r.Body).Decode(&e)
 		if err != nil {
 			w.WriteHeader(http.StatusBadRequest)
-			w.Write([]byte(err.Error()))
+			if _, writeErr := w.Write([]byte(err.Error())); writeErr != nil {
+				t.Error(writeErr)
+			}
 			return
 		}
 		if e.TournamentID == "" {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		w.Write([]byte(fmt.Sprintf(`{"Tournament": {"ID": "%v", "GameID": "%v", "ContestantsCount": 2}}`, e.TournamentID, gameID)))
+		if _, err := fmt.Fprintf(w, `{"Tournament": {"ID": "%v", "GameID": "%v", "ContestantsCount": 2}}`, e.TournamentID, gameID); err != nil {
+			t.Error(err)
+		}
 	}))
 	defer ts.Close()
 
