@@ -20,10 +20,7 @@ func OnStartIfTournamentLink(whc botsfw.WebhookContext, prizarenaGameID, prizare
 		return
 	}
 	input := whc.Input().(botsfw.WebhookTextMessage)
-	text := input.Text()
-	if strings.HasPrefix(text, "/start ") {
-		text = text[7:]
-	}
+	text := strings.TrimPrefix(input.Text(), "/start ")
 	if !strings.HasPrefix(text, "t-") {
 		return
 	}

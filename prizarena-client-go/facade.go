@@ -37,7 +37,9 @@ func (facade facade) MakeMoveAgainstStranger(
 
 	if response.RivalGameUserID == "" {
 		if onStranger != nil {
-			onStranger()
+			if err := onStranger(); err != nil {
+				return err
+			}
 		}
 	} else {
 		if err = onRivalFound(response.RivalGameUserID, response.RivalMove); err != nil {
