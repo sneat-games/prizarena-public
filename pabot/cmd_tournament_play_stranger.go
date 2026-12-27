@@ -30,14 +30,7 @@ func playStrangerCommand(prizarenaApiClientFactory prizarena_interfaces.ApiClien
 			}
 
 			prizarenaAPI := prizarenaApiClientFactory(c)
-			var response prizarena_interfaces.PairWithStrangerResponse
-			if response, err = prizarenaAPI.PairWithStranger(c, payload); err != nil {
-				return
-			}
-
-			if response.RivalGameUserID == "" { // current user is stranger
-
-			}
+			_, err = prizarenaAPI.PairWithStranger(c, payload)
 			return
 		},
 	)
