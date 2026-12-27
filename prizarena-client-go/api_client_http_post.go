@@ -32,21 +32,19 @@ func (apiClient httpApiClient) rpc(method, endpoint string, requestBody io.Reade
 		resp *http.Response
 	)
 	req, err = http.NewRequest(method, apiClient.server+endpoint, requestBody)
+	if err != nil {
+		return errors.WithMessage(err, "failed to create request")
+	}
 	req.Header.Add("Content-Type", contentTypeJson)
 	{
-		var buf bytes.Buffer
-		encoder := base64.NewEncoder(base64.URLEncoding, &buf)
-		if _, err = encoder.Write([]byte(fmt.Sprintf("%v:%v", apiClient.gameID, apiClient.token))); err != nil {
-			return errors.WithMessage(err, "failed to encode Authorization header to base54")
-		}
-		encoder.Close()
-		req.Header.Add("Authorization", "Basic "+buf.String())
+		credentials := fmt.Sprintf("%v:%v", apiClient.gameID, apiClient.token)
+		req.Header.Add("Authorization", "Basic "+base64.URLEncoding.EncodeToString([]byte(credentials)))
 	}
 
 	if resp, err = apiClient.httpClient.Do(req); err != nil {
 		return
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	switch resp.StatusCode {
 	case http.StatusOK:
 		if err = json.NewDecoder(resp.Body).Decode(response); err != nil {
@@ -71,19 +69,21 @@ func (apiClient httpApiClient) rpc(method, endpoint string, requestBody io.Reade
 		}
 		switch resp.StatusCode {
 		case http.StatusBadRequest:
-			err = ErrBadRequest{apiError: apiError{Code: errResp.Code, Message: errResp.Message}}
+			err = ErrBadRequest{apiError: apiError(errResp)}
 			return
 		case http.StatusInternalServerError:
-			err = ErrInternalServerError{apiError: apiError{Code: errResp.Code, Message: errResp.Message}}
+			err = ErrInternalServerError{apiError: apiError(errResp)}
 			return
 		default:
-			err = apiError{Code: errResp.Code, Message: errResp.Message}
+			err = apiError(errResp)
 		}
 	default:
 		err := apiError{Code: fmt.Sprintf("HTTP_STATUS=%v", resp.StatusCode)}
 		if resp.ContentLength > 0 {
 			var buf bytes.Buffer
-			buf.ReadFrom(resp.Body)
+			if _, readErr := buf.ReadFrom(resp.Body); readErr != nil {
+				return errors.WithMessage(readErr, err.Code)
+			}
 			err.Message = buf.String()
 		}
 		return err
